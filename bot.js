@@ -1781,6 +1781,14 @@ async function scanStablecoinDeposits(fromBlock, toBlock) {
   }
 }
 
+const { createNativeMonitor } = require("./native-monitor");
+const nativeMonitor = createNativeMonitor({
+  provider, db: stablecoinStore.db,
+  enabled: process.env.ETN_NATIVE_ENABLED === "true",
+  minimumWei: process.env.ETN_MIN_WEI || "0",
+  send: message => sendTelegramPayload(WALLET_INTELLIGENCE_CHAT_ID, message, null),
+  warn: message => console.warn("[NATIVE MONITOR]", message)
+});
 let depositMonitorRunning = false;
 
 async function runDepositMonitorLoop() {
@@ -1805,6 +1813,9 @@ async function runDepositMonitorLoop() {
     while (true) {
       try {
         const head = await provider.getBlockNumber();
+        if (WALLET_INTELLIGENCE_CHAT_ID && process.env.ETN_NATIVE_ENABLED === "true") {
+          nativeMonitor.tick(head).catch(() => console.error("[NATIVE MONITOR] Scan failed; cursor retained"));
+        }
         const fromBlock = stablecoinLastBlock + 1;
         if (fromBlock > head) {
           await sleep(POLL_HEAD_MS);
